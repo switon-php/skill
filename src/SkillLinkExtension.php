@@ -8,23 +8,20 @@ use Switon\Ai\AbstractExtension;
 use Switon\Ai\AgentInterface;
 use Switon\Ai\Envelope;
 use Switon\Ai\Message\UserMessage;
-use Switon\Ai\Part\AskPart;
 use Switon\Ai\Part\PinnedPart;
+use Switon\Core\Attribute\AiEntry;
 use Switon\Core\Attribute\Autowired;
-use Switon\Skill\SkillsInterface;
 
 use function preg_match_all;
 
 /**
- * `[label](skill://id)` puts the skill body in front of the model and keeps the markdown link.
+ * Expand Markdown skill links in the user's ask before Agency opens a turn.
  *
- * Runs on the inbound letter — no turn exists, so the body rides as a {@see PinnedPart} on the
- * message instead of a thread row. The link itself is never rewritten, so this only reads ids.
- *
- * Guidance: the ask is the first {@see AskPart} (`UserMessage::text()`), so that is the only
- * part scanned. Registered by this package's `extra.switon.agent.extensions`; a host that does
- * not want skill links drops that entry.
+ * Scan the joined ask text only. Keep the links visible to the reader and append
+ * one model-visible {@see PinnedPart} per skill ID in first-seen order. A missing
+ * skill contributes the diagnostic from {@see SkillsInterface::block()}.
  */
+#[AiEntry('skill-link', 'skill-injection')]
 class SkillLinkExtension extends AbstractExtension
 {
     /** The scheme this extension claims. */
@@ -35,6 +32,7 @@ class SkillLinkExtension extends AbstractExtension
 
     #[Autowired] protected SkillsInterface $skills;
 
+    /** Existing pins on this message also count when the same envelope is delivered again. */
     public function inbound(AgentInterface $agent, Envelope $envelope): void
     {
         $letter = $envelope->letter;
@@ -42,12 +40,22 @@ class SkillLinkExtension extends AbstractExtension
             return;
         }
         $ask = $letter->text();
-        if ($ask === null || preg_match_all(self::LINK_PATTERN, $ask, $matches) === 0) {
+        if ($ask === null || !preg_match_all(self::LINK_PATTERN, $ask, $matches)) {
             return;
         }
 
+        $seen = [];
+        foreach ($letter->parts as $part) {
+            if ($part instanceof PinnedPart) {
+                $seen[$part->id] = true;
+            }
+        }
         foreach ($matches[1] as $id) {
-            $letter->parts[] = new PinnedPart('skill:' . $id, $this->skills->block($id));
+            $key = 'skill:' . $id;
+            if (!isset($seen[$key])) {
+                $letter->parts[] = new PinnedPart($key, $this->skills->block($id));
+                $seen[$key] = true;
+            }
         }
     }
 }

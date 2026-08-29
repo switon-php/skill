@@ -9,6 +9,7 @@ use Switon\Ai\AgentInterface;
 use Switon\Ai\Envelope;
 use Switon\Ai\Message\SystemMessage;
 use Switon\Ai\Message\UserMessage;
+use Switon\Ai\Part\AskPart;
 use Switon\Ai\Part\PinnedPart;
 use Switon\Skill\Skill;
 use Switon\Skill\SkillLinkExtension;
@@ -49,6 +50,24 @@ class SkillLinkExtensionTest extends TestCase
         $this->assertStringContainsString('Do the thing.', $letter->parts[1]->text);
         $this->assertInstanceOf(PinnedPart::class, $letter->parts[2]);
         $this->assertStringContainsString('Unknown skill id: no-such', $letter->parts[2]->text);
+    }
+
+    public function testRepeatedLinksAcrossAskPartsPinEachSkillOnceInFirstSeenOrder(): void
+    {
+        $first = '[First](skill://demo) and [Desk](skill://coding.sample)';
+        $second = 'Use [again](skill://demo) and [Missing](skill://missing)';
+        $letter = UserMessage::of($first, [AskPart::of($second)]);
+        $envelope = new Envelope($letter, 'main');
+        $extension = $this->extension();
+        $agent = $this->createStub(AgentInterface::class);
+
+        $extension->inbound($agent, $envelope);
+        $extension->inbound($agent, $envelope);
+
+        self::assertSame($first . "\n" . $second, $letter->text());
+        self::assertSame(['skill:demo', 'skill:coding.sample', 'skill:missing'], array_column($letter->parts, 'id'));
+        self::assertCount(5, $letter->parts);
+        self::assertSame("[skill:demo]\n\nSkill root: /skills/demo\n\nDo the thing.", $letter->parts[2]->text);
     }
 
     public function testDottedIdPinsTheBlock(): void
