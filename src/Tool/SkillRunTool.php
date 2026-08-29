@@ -33,6 +33,8 @@ use const PHP_BINARY;
  * Agency's `skills` segment requests this tool. Disabling it removes its schema and
  * also rejects direct calls. The ID filter is independent of the profile's advertised skills.
  * A skill without a directory cannot run scripts. Both slash styles are rejected in filenames.
+ *
+ * @see \Switon\Tooling\ProcessInterface::start() Script timeout (switon/tooling)
  */
 #[AiEntry('skill-run', 'skill-script')]
 class SkillRunTool extends AbstractTool
