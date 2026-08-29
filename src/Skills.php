@@ -11,6 +11,7 @@ use Switon\Core\FilesystemInterface;
 use Switon\Yaml\FrontmatterReaderInterface;
 use Throwable;
 
+use function array_values;
 use function basename;
 use function dirname;
 use function explode;
@@ -180,42 +181,17 @@ class Skills implements SkillsInterface
     }
 
     /**
+     * Advertise explicit IDs in profile order, then matching desk skills in sorted order.
+     * An explicit empty list suppresses automatic discovery for a dotted profile.
+     *
      * @return array{skills: list<array{id: string, description: string}>}
+     *
+     * @throws Exception An explicit profile entry is not a string or names an unknown skill.
      */
     public function variables(AgentInterface $agent): array
     {
         $profile = $agent->profile();
-        $skills = $this->skills;
-        ksort($skills, SORT_STRING);
-
-        $rows = [];
-        foreach ($skills as $id => $skill) {
-            $rows[] = [
-                'id' => $id,
-                'description' => $skill->description,
-            ];
-        }
-
-        $byId = [];
-        foreach ($rows as $entry) {
-            $byId[$entry['id']] = $entry;
-        }
-
         $listed = [];
-        $seen = [];
-        $append = static function (string $skillId) use (&$listed, &$seen, $byId, $profile): void {
-            if (!isset($byId[$skillId])) {
-                Exception::raise('Profile "{id}" references unknown skill "{skill}".', [
-                    'id' => $profile->id,
-                    'skill' => $skillId,
-                ]);
-            }
-            if (!isset($seen[$skillId])) {
-                $seen[$skillId] = true;
-                $listed[] = $byId[$skillId];
-            }
-        };
-
         foreach ($profile->skills ?? [] as $skillId) {
             if (!is_string($skillId)) {
                 Exception::raise('Profile "{id}" has a non-string skill id.', ['id' => $profile->id]);
@@ -224,21 +200,26 @@ class Skills implements SkillsInterface
             if ($skillId === '') {
                 continue;
             }
-            $append($skillId);
+            if (!$this->has($skillId)) {
+                Exception::raise('Profile "{id}" references unknown skill "{skill}".', [
+                    'id' => $profile->id,
+                    'skill' => $skillId,
+                ]);
+            }
+            $listed[$skillId] = ['id' => $skillId, 'description' => $this->get($skillId)->description];
         }
 
-        // Explicit empty list opts out of dotted auto-prefix; null / non-empty still get it.
         if ($profile->skills !== [] && str_contains($profile->id, '.')) {
             $prefix = explode('.', $profile->id, 2)[0] . '.';
             if ($prefix !== '.') {
-                foreach ($rows as $entry) {
+                foreach ($this->list() as $entry) {
                     if (str_starts_with($entry['id'], $prefix)) {
-                        $append($entry['id']);
+                        $listed[$entry['id']] ??= $entry;
                     }
                 }
             }
         }
 
-        return ['skills' => $listed];
+        return ['skills' => array_values($listed)];
     }
 }

@@ -33,6 +33,19 @@ class SkillVariablesTest extends TestCase
         $this->assertArrayNotHasKey('all_skills', $data);
     }
 
+    public function testNumericIdStaysAStringWhenAddingDeskSkills(): void
+    {
+        $skills = $this->skills([
+            ['id' => '123', 'description' => 'Numeric ID'],
+            ['id' => 'desk.check', 'description' => 'Check'],
+        ]);
+        $profile = Profile::decode(['id' => 'desk.chat', 'skills' => ['123', 'desk.check', '123']]);
+
+        $data = $skills->variables($this->agent($profile));
+
+        self::assertSame(['123', 'desk.check'], array_column($data['skills'], 'id'));
+    }
+
     public function testNoAdvertisedSkillsHidesCatalog(): void
     {
         $skills = $this->skills([
