@@ -87,10 +87,8 @@ class Skills implements SkillsInterface
         /** @var array<string, mixed> $meta */
         $meta = $doc->meta;
 
-        // Frontmatter is user input: a YAML number or array id would reach the string constructor as
-        // a TypeError, and a blank id would register a row nothing can address.
-        $id = $meta['id'] ?? null;
-        if (!is_string($id) || trim($id) === '') {
+        $id = is_string($meta['id'] ?? null) ? trim($meta['id']) : '';
+        if ($id === '') {
             $id = basename($dir);
         }
 
@@ -140,7 +138,7 @@ class Skills implements SkillsInterface
 
         $skill = $this->get($id);
 
-        return '[skill:' . $id . "]\n\nSkill path: " . $skill->path . "\n\n" . $skill->instructions;
+        return '[skill:' . $id . "]\n\nSkill root: " . $skill->path . "\n\n" . $skill->instructions;
     }
 
     public function all(): array

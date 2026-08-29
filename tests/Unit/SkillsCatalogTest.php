@@ -9,6 +9,7 @@ use Switon\Skill\Exception;
 use Switon\Skill\Skill;
 use Switon\Skill\Skills;
 use Switon\Testing\TestCase;
+use ArrayIterator;
 
 use function rmdir;
 use function scandir;
@@ -43,7 +44,7 @@ class SkillsCatalogTest extends TestCase
         $this->assertSame('demo', $skills->get('demo')->id);
         $this->assertSame(['demo' => $skills->get('demo')], $skills->all());
         $this->assertSame(
-            "[skill:demo]\n\nSkill path: /skills/demo\n\nDo the thing.",
+            "[skill:demo]\n\nSkill root: /skills/demo\n\nDo the thing.",
             $skills->block('demo'),
         );
         $this->assertSame("[skill:missing]\n\nUnknown skill id: missing", $skills->block('missing'));
@@ -100,6 +101,26 @@ class SkillsCatalogTest extends TestCase
         $this->assertSame('Slash body.', $skills->get('only-slash')->instructions);
     }
 
+    public function testLoadDoesNotPublishAndReloadOnlyReplacesIdsStillOnDisk(): void
+    {
+        $this->root = $this->tempRoot();
+        $dir = $this->root . '/demo';
+        $this->writeSkill($dir, "id: demo\n", 'Disk body.');
+        $skills = $this->make(Skills::class, ['paths' => new ArrayIterator([$this->root])]);
+
+        self::assertSame('demo', $skills->load($dir)?->id);
+        self::assertFalse($skills->has('demo'));
+        $skills->reload();
+        $skills->set(Skill::of(['id' => 'demo', 'instructions' => 'Runtime body.']));
+        self::assertSame('Runtime body.', $skills->get('demo')->instructions);
+
+        $skills->reload();
+        self::assertSame('Disk body.', $skills->get('demo')->instructions);
+        unlink($dir . '/SKILL.md');
+        $skills->reload();
+        self::assertSame('Disk body.', $skills->get('demo')->instructions);
+    }
+
     public function testListMatchesIdOrDescription(): void
     {
         $skills = new Skills();
@@ -117,6 +138,18 @@ class SkillsCatalogTest extends TestCase
             ['id' => 'alpha', 'description' => 'Alpha.'],
         ], $skills->list(['ALPHA']));
         $this->assertSame([], $skills->list(['missing']));
+    }
+
+    public function testReloadRegistersTrimmedFrontmatterId(): void
+    {
+        $this->root = $this->tempRoot();
+        $this->writeSkill($this->root . '/demo', "id: '  billing.audit  '\n", 'Audit body.');
+        $skills = $this->make(Skills::class, ['paths' => [$this->root]]);
+
+        $skills->reload();
+
+        $this->assertSame('Audit body.', $skills->get('billing.audit')->instructions);
+        $this->assertFalse($skills->has('  billing.audit  '));
     }
 
     /**

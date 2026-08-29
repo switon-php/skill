@@ -38,7 +38,7 @@ class SkillLoadToolTest extends TestCase
         $this->assertSame('', $result->content);
         $this->assertInstanceOf(PinnedPart::class, $result->parts[0]);
         $this->assertSame('skill:demo', $result->parts[0]->id);
-        $this->assertStringContainsString('Do the thing.', $result->parts[0]->text);
+        $this->assertSame("[skill:demo]\n\nSkill root: /skills/demo\n\nDo the thing.", $result->parts[0]->text);
     }
 
     public function testCallRejectsUnknownId(): void
