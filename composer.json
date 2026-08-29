@@ -1,6 +1,6 @@
 {
   "name": "switon/skill",
-  "description": "SKILL.md catalog, lookup, and path reload for Switon Framework",
+  "description": "Agent skill discovery, prompt metadata, and on-demand SKILL.md loading for Switon",
   "type": "library",
   "keywords": [
     "switon",
