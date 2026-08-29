@@ -48,6 +48,7 @@ interface SkillsInterface extends PromptVariablesInterface
 
     /**
      * Parse one directory without registering it. Call set() to publish the returned skill.
+     * Optional desk skills get their ID prefix from DesksInterface (switon/desk).
      * Missing files, absent frontmatter and unreadable metadata yield null. String IDs
      * are trimmed. Missing, blank or non-string IDs fall back to the directory name.
      */
