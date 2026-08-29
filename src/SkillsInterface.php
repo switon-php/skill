@@ -8,7 +8,7 @@ use Switon\Ai\PromptVariablesInterface;
 use Switon\Core\Attribute\AiEntry;
 
 /**
- * Shared catalog for local skills, prompt metadata, linked instructions and script lookup.
+ * Discover local agent skills, prompt metadata, linked instructions and scripts.
  *
  * The profile selects descriptions for the prompt. It does not filter this catalog.
  *
