@@ -9,6 +9,7 @@ use Switon\Ai\Event\ToolResultDelta;
 use Switon\Ai\Exception\ToolInvalidArgumentException;
 use Switon\Ai\ToolCall;
 use Switon\Ai\ToolSchema;
+use Switon\Core\Attribute\AiEntry;
 use Switon\Core\Attribute\Autowired;
 use Switon\Core\MakerInterface;
 use Switon\Core\Path;
@@ -17,9 +18,9 @@ use Switon\Tooling\AbstractTool;
 use Switon\Tooling\Exception;
 use Switon\Tooling\ProcessInterface;
 
-use function basename;
 use function in_array;
 use function pathinfo;
+use function strpbrk;
 use function strtolower;
 
 use const DIRECTORY_SEPARATOR;
@@ -29,9 +30,11 @@ use const PHP_BINARY;
 /**
  * Tool `skill_run`. Run a file under a skill's `scripts/` by id + script name.
  *
- * Declared by the `skills` segment; host can disable via `$enabled`
- * or restrict ids via `$allowedSkills`.
+ * Agency's `skills` segment requests this tool. Disabling it removes its schema and
+ * also rejects direct calls. The ID filter is independent of the profile's advertised skills.
+ * A skill without a directory cannot run scripts. Both slash styles are rejected in filenames.
  */
+#[AiEntry('skill-run', 'skill-script')]
 class SkillRunTool extends AbstractTool
 {
     #[Autowired] protected SkillsInterface $skills;
@@ -76,7 +79,15 @@ class SkillRunTool extends AbstractTool
     }
 
     /**
-     * @param array<string, mixed> $arguments
+     * Run a script by basename with separate arguments in the agent's absolute workspace.
+     * Check the returned exit code even when the tool call itself succeeded.
+     *
+     * @param array{id: string, script: string, argv?: list<string>} $arguments
+     *
+     * @return array{exit: int, stdout: string, stderr: string, timeout?: bool, cancelled?: bool, matched?: bool, halted?: bool, elapsed?: float}
+     *
+     * @throws ToolInvalidArgumentException The ID is unavailable or the script cannot be resolved.
+     * @throws Exception Execution is disabled or the process cannot start.
      */
     public function call(AgentInterface $agent, ToolCall $call, array $arguments): mixed
     {
@@ -94,7 +105,7 @@ class SkillRunTool extends AbstractTool
         }
 
         $script = $arguments['script'];
-        if ($script !== basename($script) || !Path::isRelative($script)) {
+        if (strpbrk($script, '/\\') !== false || !Path::isRelative($script)) {
             ToolInvalidArgumentException::raise('{field} value invalid', ['field' => 'script']);
         }
 
@@ -118,7 +129,7 @@ class SkillRunTool extends AbstractTool
      */
     protected function resolveScriptPath(string $skillRoot, string $script): string
     {
-        $root = $this->filesystem->realpath($skillRoot);
+        $root = $skillRoot === '' ? null : $this->filesystem->realpath($skillRoot);
         if ($root === null) {
             ToolInvalidArgumentException::raise('{field} value invalid', ['field' => 'id']);
         }

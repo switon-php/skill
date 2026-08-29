@@ -6,6 +6,7 @@ namespace Switon\Skill\Tests\Unit;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Switon\Ai\AgentInterface;
 use Switon\Ai\Event\ToolResultDelta;
 use Switon\Ai\Exception\ToolInvalidArgumentException;
@@ -18,7 +19,9 @@ use Switon\Testing\TestCase;
 use Switon\Tooling\Exception;
 use Switon\Tooling\ProcessInterface;
 
+use function chdir;
 use function file_put_contents;
+use function getcwd;
 use function mkdir;
 use function rmdir;
 use function scandir;
@@ -117,6 +120,35 @@ class SkillRunToolTest extends TestCase
         }
 
         $this->assertSame([], $tool->command);
+    }
+
+    public function testSkillWithoutRootCannotUseScriptsInCurrentDirectory(): void
+    {
+        $dir = $this->skillDir();
+        file_put_contents($dir . '/scripts/hello.php', "<?php\n");
+        $tool = $this->harness($this->catalog(''));
+        $cwd = getcwd();
+        $this->assertNotFalse($cwd);
+        $this->assertTrue(chdir($dir));
+        try {
+            $this->expectException(ToolInvalidArgumentException::class);
+            $tool->call($this->agent(), new ToolCall(name: 'skill_run'), ['id' => 'demo', 'script' => 'hello.php']);
+        } finally {
+            chdir($cwd);
+        }
+    }
+
+    #[TestWith(['nested/hello.php'])]
+    #[TestWith(['nested\\hello.php'])]
+    public function testRejectsNestedScriptWithEitherSeparator(string $script): void
+    {
+        $dir = $this->skillDir();
+        mkdir($dir . '/scripts/nested');
+        file_put_contents($dir . '/scripts/nested/hello.php', "<?php\n");
+        $tool = $this->harness($this->catalog($dir));
+
+        $this->expectException(ToolInvalidArgumentException::class);
+        $tool->call($this->agent(), new ToolCall(name: 'skill_run'), ['id' => 'demo', 'script' => $script]);
     }
 
     public function testRejectsMissingRootScriptsOrFile(): void
