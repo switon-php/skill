@@ -1,47 +1,34 @@
 # Design Rationale {#design-rationale}
 
-`switon/skill` keeps skill files in one catalog and turns an id into a block. Running a script and following a `skill://` link stay with that catalog.
-
-## See also {#see-also}
-
-- [Skill Package](README.md) — usage and paths
-- [FAQ](faq.md#skill-faq) — rows, links, lists, and runs
-
----
-
 ## Core Problem {#core-problem}
 
-Skill text was easy to lose inside a prompt, and easy to disagree about once a desk wanted to add a row without dropping a file into the scan path.
+A release checklist may be useful once in a long conversation. Including every checklist in every prompt spends tokens before the agent knows which task it will perform. Loading a checklist as ordinary tool output creates a different problem. A later history fold can remove the instructions halfway through the task.
 
 ## Primary Goal {#primary-goal}
 
-One id resolves to one row, and the model sees one block for that id.
-
-- **Benefit:** disk rows and runtime rows share the same id. A missing id still has a block, so a link cannot fail silently.
-- **Cost:** `reload` will not drop a row that disappeared from disk. That row lasts until the process restarts.
+Keep the cost of discovering a workflow small and let chosen instructions survive context reduction.
 
 ## Core Choice {#core-choice}
 
-Configured paths are scanned for `*/SKILL.md`. Later paths override the same id. `set` publishes a row the scan does not own. `get` fails when the id is absent. `block` returns an unknown-id block instead.
+### What should the model see first?
 
-`skill_list`, `skill_load`, and `skill_run` are registered from this package. The agent loop that calls them stays outside. `skill_list` is the catalog index. Skills named on the profile still enter the prompt.
+A profile can advertise a short list of IDs and descriptions. A user who knows the exact skill can link it directly. An agent that needs to explore can search the local catalog. All three routes use the same ID, so an application can replace a workflow without rewriting every profile.
+
+### Why attach a separate part?
+
+A user link and `skill_load` both produce a pin keyed by skill ID. The reader sees the original question. The model also sees the instructions. During a Switon Thread fold, the newest body for each ID survives even when the original tool exchange leaves the working conversation.
+
+This has a cost. Pinned text still occupies space. Keep the decision rules in `SKILL.md` and put large examples in `references/` so the agent can read them only when needed.
+
+### Why separate script execution?
+
+Reading a workflow, selecting tools for a Charter and running a helper are different decisions. A host can offer instructions while disabling `skill_run`. A runtime skill can also supply instructions without a directory. Only a skill with its own directory can provide a helper script. Loading a skill never adds tools to the current Charter.
 
 ## Trade-Off {#trade-off}
 
-The catalog is a flat map scanned once, not a live index of the filesystem.
+The catalog can accept both scanned files and entries published by another component. Rescanning merges entries so a runtime-only skill survives. The same rule keeps deleted files visible in a long-running worker until the catalog is rebuilt.
 
-- **Benefit:** lookup is a plain array read, and a row can be published at runtime without a file.
-- **Benefit:** a missing id still produces a block, so a `skill://` link degrades instead of throwing inside a turn.
-- **Cost:** `reload` merges and never prunes, so a deleted file leaves a row until the process restarts.
-- **Cost:** a rescan happens on `boot` and on `skill:list`, not on every tool call. A long-running worker does not see a skill created after boot until it rescans.
-- **Cost:** overriding an id replaces the whole row. There is no field-level merge, so an override restates every field it needs.
+## See also {#see-also}
 
-## Deliberate Simplicity {#deliberate-simplicity}
-
-Skill text is data, not code that this package interprets.
-
-- **Scope and description** are read from frontmatter; the rest of `SKILL.md` is handed to the model verbatim.
-- **Running a script** is a path join under `scripts/`, with a name that cannot leave that directory. There is no plugin registry and no manifest format.
-- **Paths** stay a flat list. Precedence is list order, not a layered override hierarchy.
-
-That keeps a skill auditable as a directory you can read, at the cost of leaving richer composition to whoever assembles the prompt.
+- [Configure a profile](README.md#profile)
+- [Diagnose unexpected catalog entries](faq.md#reload)

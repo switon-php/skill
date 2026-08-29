@@ -6,7 +6,7 @@ namespace Switon\Skill;
 
 use Switon\Core\Exception as CoreException;
 
-/** Missing skill id. */
+/** A catalog lookup or a profile skill declaration is invalid. */
 class Exception extends CoreException
 {
 }

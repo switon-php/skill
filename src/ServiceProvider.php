@@ -9,9 +9,7 @@ use Switon\Core\ContainerInterface;
 use Switon\Core\ServiceProviderInterface;
 
 /**
- * Scans flat skill paths during boot.
- *
- * Guidance: {@see SkillsInterface::reload()} merges disk rows and keeps rows published with {@see SkillsInterface::set()}.
+ * Scan configured skill directories during boot.
  */
 class ServiceProvider implements ServiceProviderInterface
 {

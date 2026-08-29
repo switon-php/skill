@@ -5,46 +5,70 @@ declare(strict_types=1);
 namespace Switon\Skill;
 
 use Switon\Ai\PromptVariablesInterface;
+use Switon\Core\Attribute\AiEntry;
 
 /**
- * Skill catalog: lookup, runtime rows, and path refresh.
+ * Shared catalog for local skills, prompt metadata, linked instructions and script lookup.
  *
- * Guidance: `reload()` rescans paths and keeps rows that are not on those paths.
+ * The profile selects descriptions for the prompt. It does not filter this catalog.
+ *
+ * Road-signs:
+ * - catalog discovery and reload: Skills
+ * - profile prompt metadata: PromptVariablesInterface
+ * - user Markdown links: SkillLinkExtension
+ * - catalog search and pinned instructions: SkillListTool / SkillLoadTool / PinnedPart
+ * - helper scripts: SkillRunTool
+ *
+ * @see \Switon\Skill\Skills
+ * @see \Switon\Ai\PromptVariablesInterface
+ * @see \Switon\Skill\SkillLinkExtension
+ * @see \Switon\Skill\Tool\SkillListTool
+ * @see \Switon\Skill\Tool\SkillLoadTool
+ * @see \Switon\Ai\Part\PinnedPart
+ * @see \Switon\Skill\Tool\SkillRunTool
  */
+#[AiEntry('skill', 'skills', 'skill-catalog', 'skill-discovery')]
 interface SkillsInterface extends PromptVariablesInterface
 {
-    /** Fail closed when missing. */
+    /**
+     * Return the registered skill by exact ID.
+     *
+     * @throws Exception The ID is absent from the current catalog.
+     */
     public function get(string $id): Skill;
 
+    /** Check the current catalog without scanning the filesystem. */
     public function has(string $id): bool;
 
-    /** Composed skill block for this id. A missing id returns an unknown-id block. */
+    /**
+     * Compose the skill header, root directory and instructions for the model.
+     * Unknown links receive a diagnostic block. Use get() when lookup must succeed.
+     */
     public function block(string $id): string;
 
     /**
-     * Load the skill in one directory.
-     *
-     * Null when `SKILL.md` is missing or has no frontmatter.
+     * Parse one directory without registering it. Call set() to publish the returned skill.
+     * Missing files, absent frontmatter and unreadable metadata yield null. String IDs
+     * are trimmed. Missing, blank or non-string IDs fall back to the directory name.
      */
     public function load(string $dir): ?Skill;
 
-    /** Set a runtime skill under its id — last write wins, same resolution rules as a disk row. */
+    /** Register a runtime skill. Use a distinct ID to avoid replacement on the next scan. */
     public function set(Skill $skill): void;
 
     /**
-     * Rescan configured paths and merge.
-     * New and updated rows replace the same id. Rows that are not on those paths stay.
-     * Removed files stay until process restart.
+     * Merge immediate child directories from each configured path in order.
+     * Later paths win even when their files are unchanged. Removed or renamed IDs
+     * stay in the catalog until it is rebuilt or the same ID is replaced.
      */
     public function reload(): void;
 
-    /**
-     * @return array<string, Skill> id => skill
-     */
+    /** @return array<string, Skill> Registered skills keyed by ID, including their instructions. */
     public function all(): array;
 
     /**
-     * Ids and descriptions. Any one keyword matches the id or the description.
+     * Return catalog metadata in ID order. Any matching substring in the ID or description
+     * selects the entry. Instructions are excluded from both the search and the result.
      *
      * @param list<string> $keywords Empty lists every skill.
      *

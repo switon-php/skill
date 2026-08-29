@@ -6,3 +6,10 @@ parameters:
     paths:
         - src
     tmpDir: tests/.phpstan.cache
+    ignoreErrors:
+        # Skill::of() uses late static binding so subclasses keep their type.
+        # count: 1 — a second `new static` in this file is a real defect, not this one.
+        -
+            identifier: new.static
+            path: src/Skill.php
+            count: 1

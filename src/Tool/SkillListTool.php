@@ -14,7 +14,7 @@ use Switon\Tooling\AbstractTool;
 /**
  * Tool `skill_list`. Ids and descriptions from the catalog, optionally filtered by keywords.
  *
- * Guidance: this is the index; load a body with `skill_load`.
+ * Search the full in-memory catalog, including skills omitted from the profile prompt. No rescan occurs.
  */
 class SkillListTool extends AbstractTool
 {

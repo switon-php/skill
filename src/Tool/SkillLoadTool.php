@@ -23,7 +23,7 @@ class SkillLoadTool extends AbstractTool
     {
         return $this->schema ??= new ToolSchema(
             $this,
-            description: 'Load a configured skill by id. Returns the composed skill block: a [skill:id] header, a Skill root line, and the SKILL.md body. Paths in the body (references/…, scripts/…) are relative to that root.',
+            description: 'Load a configured skill by id. Returns a [skill:id] header, the directory labeled `Skill root:`, and the SKILL.md body. Paths in the body (references/…, scripts/…) are relative to that root.',
             properties: [
                 'id' => [
                     'type' => 'string',
@@ -35,7 +35,11 @@ class SkillLoadTool extends AbstractTool
     }
 
     /**
-     * @param array<string, mixed> $arguments
+     * Return instructions as a pin keyed by skill ID so a later fold can keep the body.
+     *
+     * @param array{id: string} $arguments
+     *
+     * @throws ToolInvalidArgumentException The ID is unknown, even though block() alone accepts it.
      */
     public function call(AgentInterface $agent, ToolCall $call, array $arguments): ToolResult
     {

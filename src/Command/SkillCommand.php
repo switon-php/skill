@@ -17,7 +17,7 @@ use function trim;
 /**
  * Print the skill catalog.
  *
- * Guidance: keyword matching is {@see SkillsInterface::list()}. This command only prints.
+ * Refresh the catalog before filtering with {@see SkillsInterface::list()}. Only the displayed description is clipped.
  */
 class SkillCommand
 {

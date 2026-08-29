@@ -22,7 +22,7 @@ class Skill
     }
 
     /**
-     * @param array<string, mixed> $data
+     * @param array{id?: string, description?: string, instructions?: string, path?: string, mtime?: int|string} $data
      */
     public static function of(array $data): static
     {

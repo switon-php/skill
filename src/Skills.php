@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Switon\Skill;
 
 use Switon\Ai\AgentInterface;
-use Switon\Ai\Profile;
 use Switon\Core\Attribute\Autowired;
 use Switon\Core\FilesystemInterface;
 use Switon\Yaml\FrontmatterReaderInterface;
@@ -26,12 +25,12 @@ use function trim;
 use const SORT_STRING;
 
 /**
- * Loads {@see Skill} dirs from flat `$paths`.
+ * Discover skills in immediate child directories and provide profile-specific prompt metadata.
  *
- * Guidance: Id is frontmatter `id`, or the directory basename when `id` is absent, blank, or not a string.
- * Desk packages publish their own rows through {@see set()}, not through this scan.
- * Later paths override the same id. {@see reload()} merges; it does not drop rows missing from disk.
- * {@see variables()} advertises {@see Profile::$skills} for the agent's profile.
+ * Later paths replace earlier entries with the same ID. A rescan reuses unchanged files
+ * and merges the results into the live catalog. Tool lookups use that catalog directly.
+ *
+ * @see \Switon\Skill\SkillsInterface
  */
 class Skills implements SkillsInterface
 {

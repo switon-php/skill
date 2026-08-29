@@ -1,54 +1,52 @@
 # Skill FAQ {#skill-faq}
 
-Short answers for skill rows, links, lists, and `skill_run`.
-
-> **Prerequisites:** [Skill Package](README.md)
-
 ## Getting Started {#getting-started}
 
-### Where does a skill live? {#where}
+### Why is my skill missing? {#where}
 
-Under a configured path, one child directory per skill. The default paths are `@switon/skill/resources/skills`, then `@root/skills`, then `~/.*/skills`. See [Quick Start](README.md#quick-start).
+Run `bash bin/console skill:list` in the application. Check that the scan root contains `<directory>/SKILL.md` directly and the file starts with YAML frontmatter. The scanner skips files it cannot parse so other skills can still load.
 
-### What if frontmatter has no id? {#id}
+### Why did the directory name become the ID? {#id}
 
-The directory name is the id when frontmatter has no `id`. A `SKILL.md` with no frontmatter is skipped. `load` returns nothing when the file is missing or has no frontmatter.
+Only a nonblank string in `id` overrides the directory name. Quote numeric IDs in YAML. A skill from another ecosystem may declare only `name`.
 
-### Does a rescan drop rows? {#reload}
+### Why does a worker still see yesterday's instructions? {#reload}
 
-No. Ids found on disk replace the same id. A runtime row that is not on those paths stays. A file deleted from disk stays until the process restarts.
+Boot and `skill:list` call `reload()` in their own processes. A separate CLI invocation cannot refresh a running worker. Call `reload()` on that worker's catalog. It reuses files with unchanged modification times and keeps entries for removed or renamed IDs. Rebuild the catalog to remove stale entries.
+
+Use `set()` for runtime skills with distinct IDs and `load($dir)` to parse a directory without registering it.
 
 ## Lookup {#lookup}
 
-### What happens when the id is unknown? {#unknown}
+### What happens when the ID is unknown? {#unknown}
 
-`get` fails. `block` returns a block whose text says the id is unknown. A `skill://` link pins that same block and keeps the markdown link.
+| Caller | Outcome |
+| --- | --- |
+| `has()` | Returns `false` |
+| `get()` or explicit profile selection | Raises `Switon\Skill\Exception` |
+| `block()` or a recognized Markdown link | Supplies an `Unknown skill id` message |
+| `skill_load` through Tooling | Returns an error result |
 
-### Which links are read? {#link}
+### Why did the model see a skill I left out of the profile? {#link}
 
-`[label](skill://id)` in the user ask. The id is one segment, or `desk.leaf`. A longer path is left as text.
+The profile controls advertised descriptions. `skill_list` searches the full catalog, `skill_load` looks up an ID directly, and the inbound extension handles user links independently. See [profile selection](README.md#profile).
 
 ## List {#list}
 
-### How do I search public skill directories? {#site-search}
+### How do I find a local skill by keyword? {#list-keywords}
 
-This package lists `@switon/skill/resources/sites` in `extra.switon.sites`. With `switon/search` installed, `site_search` accepts `skills-sh` (skills.sh), `skillsmp` (SkillsMP), and `clawhub` (ClawHub). That is not `skill_list`, which only reads the local catalog. The hits are catalog pages; they do not install a skill.
+Use `bash bin/console skill:list --keyword=pdf,desk` or pass `{"keywords":["pdf","desk"]}` to `skill_list`. Either keyword can match. Only the CLI includes the directory and clips long descriptions.
 
-### How do I find a skill by keyword? {#list-keywords}
+### Does a public directory search install anything? {#site-search}
 
-Call `skill_list`, or run `skill:list`. Each keyword is matched against the id and the description, ignoring case. One match is enough. Omit keywords to list every configured skill. The command also prints the skill directory. Load a body with `skill_load`.
-
-```bash
-bash bin/console skill:list
-bash bin/console skill:list --keyword=pdf,desk
-```
+No. With `switon/search`, the package contributes `skills-sh`, `skillsmp` and `clawhub` site definitions for `site_search`. A search hit is a catalog page. Local discovery still requires a skill directory or a runtime registration.
 
 ## Run {#run}
 
-### What may `skill_run` execute? {#script}
+### Why can a skill load but its helper cannot run? {#script}
 
-A file name under that skill's `scripts/` directory. A name with a path separator is rejected. The process working directory is the agent workspace. `php`, `py`, `sh`, `bash`, `js`, and `mjs` select an interpreter. Other files are executed directly.
+Check that the Charter includes `skill_run`, the tool is enabled and the ID is allowed. For a runtime skill, set `Skill::$path` to the skill directory. Pass a filename such as `check.php` without `/` or `\`. The file belongs directly under `scripts/`. Provide an existing absolute workspace. PHP uses the current PHP binary, `.py` uses `python3`, `.sh` and `.bash` use Bash, and `.js` and `.mjs` use Node. Other files must be directly executable.
 
-### How do I limit which skills can run? {#limit}
+### Does the script restriction select a particular directory? {#limit}
 
-Set `allowedSkills` on `Switon\Skill\Tool\SkillRunTool`. An empty list allows every configured skill. `enabled: false` hides the tool and rejects a call. See [Run](README.md#run).
+`allowedSkills` checks IDs. If another directory replaces an allowed ID, the helper comes from the replacement. Use `skill:list` to check the selected path. [Configuration](README.md#configuration) shows how to restrict IDs or disable the tool.
